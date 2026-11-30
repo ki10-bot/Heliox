@@ -63,8 +63,7 @@ jobs:
         if: ${{ !inputs.resume }}
         run: |
           set -o pipefail
-          source ./devutils/shared.sh
-          configure_build '${{ inputs.arch }}' ci | tee -a github_actions_build_${{ inputs.arch }}.log
+          ./heliox/scripts/configure-build.sh '${{ inputs.arch }}' 2>&1 | tee -a github_actions_build_${{ inputs.arch }}.log
       - name: Download previous phase
         if: ${{ inputs.resume }}
         uses: actions/download-artifact@v4
@@ -75,12 +74,9 @@ jobs:
         run: ./github_unpack_archive.sh
       - name: Build
         id: build
-        env:
-          SCCACHE_DIR: ${{ runner.temp }}/sccache
-          SCCACHE_CACHE_SIZE: 5G
         run: |
           set -o pipefail
-          ./github_build.sh '${{ inputs.arch }}' 2>&1 | tee -a github_actions_build_${{ inputs.arch }}.log
+          ./heliox/scripts/run-build-phase.sh '${{ inputs.arch }}' 2>&1 | tee -a github_actions_build_${{ inputs.arch }}.log
       - name: Package
         id: package
         run: ./heliox/scripts/package.sh '${{ inputs.arch }}'
@@ -93,6 +89,9 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 3
+      - name: Collect logs on failure
+        if: ${{ failure() }}
+        run: ./heliox/scripts/collect-logs.sh
       - name: Upload logs
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
