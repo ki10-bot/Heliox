@@ -45,7 +45,7 @@ jobs:
           prepare_sources | tee -a github_actions_retrieve_resources.log
           rm -rf build/download_cache
       - name: Archive sources
-        run: ./github_pack_resources.sh
+        run: ./heliox/scripts/pack-resources.sh
       - uses: actions/upload-artifact@v4
         with:
           name: heliox_resources_${{ inputs.arch }}

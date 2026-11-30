@@ -18,12 +18,12 @@ if [ -f "$workspace/build_finished_$arch.log" ]; then
   echo "packaged=true" >> "$GITHUB_OUTPUT"
 else
   gsync --file-system "$source_dir"
-  tar -C build -c -f - src | zstd -11 -T0 -o build_src.tar.zst
+  # PAX preserves nanosecond mtimes required by Siso's .siso_fs_state across phases.
+  COPYFILE_DISABLE=1 tar --format=pax -C build -c -f - src | zstd -11 -T0 -o build_src.tar.zst
   sha256sum ./build_src.tar.zst > ./sums.txt
   mkdir -p upload_part_build
   mv build_src.tar.zst sums.txt upload_part_build/
   echo "packaged=false" >> "$GITHUB_OUTPUT"
 fi
 
-mkdir -p upload_logs
-cp ./*.log upload_logs/
+"$(dirname "${BASH_SOURCE[0]}")/collect-logs.sh"
