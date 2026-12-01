@@ -363,7 +363,7 @@
 +      </settings-slider>
 +    </div>
 +  ` : ''}
-+  ${this.isSolid_() ? '' : html`
++  ${!this.isSolid_() ? html`
 +    <div class="cr-row">
 +      <div class="flex cr-padded-text" aria-hidden="true">
 +        $i18n{helioxSurfaceReset}
@@ -373,7 +373,7 @@
 +        $i18n{resetToDefault}
 +      </cr-button>
 +    </div>
-+  `}
++  ` : ''}
 +</settings-section>
 +<!--_html_template_end_-->`;
 +}
