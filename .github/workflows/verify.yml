@@ -32,17 +32,26 @@ jobs:
           scripts/check-phase-status.sh
 
   native-materials:
-    name: Native material transitions and stacking
+    name: Native materials (${{ matrix.patch }})
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - patch: Apple
+            binary: /usr/bin/patch
+          - patch: GNU
+            binary: gpatch
+    env:
+      PATCH_BIN: ${{ matrix.binary }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Install GNU patch
-        run: |
-          brew install gpatch
-          echo "$(brew --prefix gpatch)/libexec/gnubin" >> "$GITHUB_PATH"
+        if: matrix.patch == 'GNU'
+        run: brew install gpatch
       - name: Prepare patched Helium sources
         run: python3 scripts/verify.py 2>&1 | tee prepare.log
       - name: Compile and test materials with AppKit and Chromium's sorter

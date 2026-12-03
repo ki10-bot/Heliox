@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -73,8 +74,20 @@ def checkout_chromium(version, files):
 
 
 def apply(tree, patch):
-    return run('patch', '-p1', '--ignore-whitespace', '--no-backup-if-mismatch', '--forward', '-f', '-i',
-               str(patch), cwd=tree, check=False, quiet=True)
+    # Upstream patches also touch files outside the sparse verification tree;
+    # force mode prevents prompts for those intentionally absent files.
+    return run(os.environ.get('PATCH_BIN') or 'patch', '-p1', '--ignore-whitespace',
+               '--no-backup-if-mismatch', '--forward', '-f', '-i', str(patch),
+               cwd=tree, check=False, quiet=True)
+
+
+def apply_heliox(tree, helium):
+    # Use the release build's actual patch driver and tool selection. In
+    # particular, do not force GNU patch on macOS: releases use Apple's patch.
+    # All Heliox targets are present, so require exact context (no fuzz).
+    return run(sys.executable, str(helium / 'helium-chromium' / 'utils' / 'patches.py'),
+               'apply', '--no-fuzz', str(tree), str(ROOT / 'patches'),
+               check=False, quiet=True)
 
 
 def main():
@@ -93,15 +106,13 @@ def main():
     chromium_version = (helium / 'helium-chromium' / 'chromium_version.txt').read_text(encoding='utf-8').strip()
     tree = checkout_chromium(chromium_version, touched_files(patches))
 
-    failed = False
     for patch in patches:
-        result = apply(tree, patch)
-        if patch in heliox:
-            status = 'ok' if result.returncode == 0 else 'FAILED'
-            print(f'{status}  {patch.parent.name}/{patch.name}')
-            if result.returncode != 0:
-                print(result.stdout)
-                failed = True
+        if patch not in heliox:
+            apply(tree, patch)
+
+    result = apply_heliox(tree, helium)
+    print(result.stdout)
+    failed = result.returncode != 0
 
     rejects = [path for path in tree.rglob('*.rej') if '.git' not in path.parts]
     if rejects:
