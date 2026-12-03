@@ -708,22 +708,36 @@
  bool ShouldUseNativeFrameMaterials(const BrowserWindowInterface* browser) {
 --- a/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h
 +++ b/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h
-@@ -68,1 +68,6 @@
+@@ -66,6 +66,11 @@
+ // when glass frame is active.
+ REMOTE_COCOA_APP_SHIM_EXPORT extern NSString* const
      kOpaqueFrameBackgroundViewIdentifier;
 +
 +// Identifier for a container of native frame materials. The container must
 +// remain below the Views compositor even when its material is a plain NSView.
 +REMOTE_COCOA_APP_SHIM_EXPORT extern NSString* const
 +    kFrameMaterialBackgroundViewIdentifier;
+ 
+ // A bridge to an NSWindow managed by an instance of NativeWidgetMac or
+ // DesktopNativeWidgetMac. Serves as a helper class to bridge requests from the
 --- a/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm
 +++ b/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm
-@@ -88,1 +88,4 @@
+@@ -85,6 +85,9 @@
+ 
+ namespace remote_cocoa {
+ 
 +NSString* const kFrameMaterialBackgroundViewIdentifier =
 +    @"FrameMaterialBackgroundView";
 +
  NSString* const kOpaqueFrameBackgroundViewIdentifier =
-@@ -125,2 +128,4 @@
+     @"OpaqueFrameBackgroundView";
+ 
+@@ -123,6 +126,8 @@
+   }
+ 
    if ([view.identifier
 +          isEqualToString:remote_cocoa::kFrameMaterialBackgroundViewIdentifier] ||
 +      [view.identifier
            isEqualToString:remote_cocoa::kOpaqueFrameBackgroundViewIdentifier]) {
+     return true;
+   }

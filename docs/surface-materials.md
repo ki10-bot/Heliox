@@ -71,8 +71,27 @@ Geprüft werden alle 25 gerichteten Materialwechsel in heller und dunkler
 Darstellung, erneutes Anhängen einer Inhaltsansicht, Größenänderungen,
 Hit-Testing und die Endpunkte der Deckkraft-/Tönungsregler. Nur externe
 Chromium-Basistypen werden durch kleine Test-Header ersetzt. Der Verify-Workflow
-führt diesen Test auf `macos-26` aus; auf Linux wird er ausdrücklich übersprungen.
-Dies ersetzt keinen vollständigen Chromium-Build und keine visuelle Abnahme.
+führt diesen Test auf `macos-26` mit Apples `/usr/bin/patch` und separat mit GNU
+patch aus; auf Linux wird er ausdrücklich übersprungen. Dies ersetzt keinen
+vollständigen Chromium-Build und keine visuelle Abnahme.
+
+### Patch-Kompatibilität mit dem Release-Build
+
+Die Heliox-Serie wird in `scripts/verify.py` durch denselben
+`helium-chromium/utils/patches.py`-Treiber wie im Release-Build angewendet,
+zusätzlich mit `--no-fuzz`. `PATCH_BIN` wird sowohl bei der Vorbereitung der
+Upstream-Patches als auch vom Heliox-Treiber berücksichtigt. Ohne Override
+bleibt es beim Systemwerkzeug; GNU patch ist keine Voraussetzung für den
+macOS-Release-Build.
+
+Die Hunks für `native_widget_ns_window_bridge.h/.mm` müssen Kontext **vor und
+nach** den Änderungen behalten. Nur einseitiger Kontext wird von Apples patch
+als Verankerung am Datei-Anfang beziehungsweise -Ende interpretiert und schlägt
+bei diesen Einfügungen mitten in der Datei fehl. GNU patch akzeptierte die
+verkürzten Hunks dagegen. Deshalb prüft die CI jetzt beide Werkzeuge und ein
+plattformunabhängiger Regressionstest sichert mindestens drei Kontextzeilen auf
+beiden Seiten dieser Hunks ab. Leere Kontextzeilen mit ihrem führenden
+Unified-Diff-Leerzeichen dürfen nicht entfernt werden.
 
 ## Visuelle Abnahme vor einer Veröffentlichung
 
