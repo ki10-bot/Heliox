@@ -49,17 +49,22 @@
    if (GetRemoteCocoaApplicationHost()) {
      // Only add observer on PWA.
      chrome::AddCommandObserver(browser_view_->browser(), IDC_BACK, this);
-@@ -834,8 +843,7 @@ void BrowserNativeWidgetMac::UpdateGlassEligibility(bool is_glass_eligible) {
+@@ -834,8 +843,12 @@ void BrowserNativeWidgetMac::UpdateGlassEligibility(bool is_glass_eligible) {
    }
  
    if (!background_view_) {
 -    background_view_ =
 -        helium::CreateNativeFrameMaterialBackgroundView(content_view.bounds);
 +    background_view_ = heliox::CreateSurfaceView(content_view.bounds);
++    // SortSubviews() runs again when WebContents/native views are attached.
++    // Mark the container, not just its material child, so it stays behind the
++    // compositor for every material (including plain transparency).
++    background_view_.identifier =
++        remote_cocoa::kFrameMaterialBackgroundViewIdentifier;
      [content_view addSubview:background_view_
                    positioned:NSWindowBelow
                    relativeTo:nil];
-@@ -860,11 +868,21 @@ void BrowserNativeWidgetMac::UpdateBackgroundColor() {
+@@ -860,11 +873,21 @@ void BrowserNativeWidgetMac::UpdateBackgroundColor() {
  
    last_color_mode_ = color_mode;
    last_theme_color_ = theme_color;
@@ -269,7 +274,7 @@
 +#endif
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/heliox_surface_view_mac.mm
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,410 @@
 +#import "chrome/browser/ui/views/helium/heliox_surface_view_mac.h"
 +
 +#import <QuartzCore/QuartzCore.h>
@@ -383,6 +388,19 @@
 +
 +}
 +
++// CALayer.backgroundColor does not support pattern colors. Draw the small
++// noise tile in view coordinates instead of assigning an NSColor pattern's
++// CGColor to a layer (which can render as a solid fill).
++@interface HelioxGrainView : NSView
++@end
++
++@implementation HelioxGrainView
++- (void)drawRect:(NSRect)dirtyRect {
++  [[NSColor colorWithPatternImage:HelioxGrainImage()] setFill];
++  NSRectFillUsingOperation(dirtyRect, NSCompositingOperationSourceOver);
++}
++@end
++
 +@interface HelioxSheenView : NSView
 +- (void)setStrength:(CGFloat)strength dark:(BOOL)dark;
 +@end
@@ -458,9 +476,10 @@
 +
 +    _frostView = HelioxLayerView(bounds, fill);
 +    _tintView = HelioxLayerView(bounds, fill);
-+    _grainView = HelioxLayerView(bounds, fill);
-+    _grainView.layer.backgroundColor =
-+        [NSColor colorWithPatternImage:HelioxGrainImage()].CGColor;
++    _grainView = [[HelioxGrainView alloc] initWithFrame:bounds];
++    _grainView.autoresizingMask = fill;
++    _grainView.wantsLayer = YES;
++    _grainView.hidden = YES;
 +
 +    _sheenView = [[HelioxSheenView alloc]
 +        initWithFrame:NSMakeRect(0.0, NSMaxY(bounds) - kHelioxSheenHeight,
@@ -577,9 +596,8 @@
 +      tint = HelioxColor(themeColor, 1.0);
 +      break;
 +    case heliox::SurfaceStyle::kTransparent:
-+      tint = HelioxColor(
-+          themeColor,
-+          std::max<CGFloat>(HelioxFraction(config.transparent_opacity), 0.05));
++      tint = HelioxColor(themeColor,
++                         HelioxFraction(config.transparent_opacity));
 +      break;
 +    case heliox::SurfaceStyle::kLiquidGlass:
 +      sheen = HelioxFraction(config.glass_highlight);
@@ -594,9 +612,7 @@
 +      }
 +      break;
 +    case heliox::SurfaceStyle::kBlur:
-+      tint = HelioxColor(
-+          themeColor,
-+          std::max<CGFloat>(HelioxFraction(config.blur_tint), 0.05));
++      tint = HelioxColor(themeColor, HelioxFraction(config.blur_tint));
 +      if (HelioxWindowBlurAvailable()) {
 +        blur = HelioxFraction(config.blur_radius) * kHelioxMaxBlurRadius;
 +      } else {
@@ -636,7 +652,7 @@
 +  [self setOverlay:_tintView color:tint];
 +
 +  _grainView.hidden = grain <= 0.0;
-+  _grainView.layer.opacity = static_cast<float>(grain);
++  _grainView.alphaValue = grain;
 +
 +  _sheenView.hidden = sheen <= 0.0;
 +  [_sheenView setStrength:sheen dark:dark];
@@ -690,3 +706,24 @@
  }
  
  bool ShouldUseNativeFrameMaterials(const BrowserWindowInterface* browser) {
+--- a/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h
++++ b/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h
+@@ -68,1 +68,6 @@
+     kOpaqueFrameBackgroundViewIdentifier;
++
++// Identifier for a container of native frame materials. The container must
++// remain below the Views compositor even when its material is a plain NSView.
++REMOTE_COCOA_APP_SHIM_EXPORT extern NSString* const
++    kFrameMaterialBackgroundViewIdentifier;
+--- a/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm
++++ b/components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm
+@@ -88,1 +88,4 @@
++NSString* const kFrameMaterialBackgroundViewIdentifier =
++    @"FrameMaterialBackgroundView";
++
+ NSString* const kOpaqueFrameBackgroundViewIdentifier =
+@@ -125,2 +128,4 @@
+   if ([view.identifier
++          isEqualToString:remote_cocoa::kFrameMaterialBackgroundViewIdentifier] ||
++      [view.identifier
+           isEqualToString:remote_cocoa::kOpaqueFrameBackgroundViewIdentifier]) {
