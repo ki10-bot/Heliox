@@ -31,7 +31,7 @@
  
    registry->RegisterBooleanPref(prefs::kHeliumNativeFrameMaterials, false);
  
-+  registry->RegisterIntegerPref(prefs::kHelioxSurfaceStyle, 2);
++  registry->RegisterIntegerPref(prefs::kHelioxSurfaceStyle, 0);
 +  registry->RegisterIntegerPref(prefs::kHelioxTransparentOpacity, 60);
 +  registry->RegisterIntegerPref(prefs::kHelioxLiquidGlassVariant, 0);
 +  registry->RegisterIntegerPref(prefs::kHelioxLiquidGlassTint, 35);
