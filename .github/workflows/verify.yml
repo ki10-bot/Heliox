@@ -39,12 +39,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Install GNU patch
+        run: |
+          brew install gpatch
+          echo "$(brew --prefix gpatch)/libexec/gnubin" >> "$GITHUB_PATH"
       - name: Prepare patched Helium sources
-        run: python3 scripts/verify.py
+        run: python3 scripts/verify.py 2>&1 | tee prepare.log
       - name: Compile and test materials with AppKit and Chromium's sorter
         env:
           HELIOX_VERIFY_TREE: build/verify/chromium
-        run: python3 -m unittest discover -s tests -p test_surface_materials.py -v
+        run: python3 -m unittest discover -s tests -p test_surface_materials.py -v 2>&1 | tee native.log
+      - name: Annotate native verification failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('prepare.log', 'native.log'):
+              path = Path(name)
+              if path.exists():
+                  text = path.read_text()[-12000:]
+                  text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title={name}::{text}')
+          PY
 
   release-logic:
     name: Release workflow logic
