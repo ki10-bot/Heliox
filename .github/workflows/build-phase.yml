@@ -20,6 +20,15 @@ on:
         required: false
         type: boolean
         default: false
+      run_id:
+        description: >
+          ID of the workflow run that uploaded the artifact(s) to download.
+          Each workflow_call runs as its own workflow run and artifacts are
+          scoped to that run, so the caller passes its run ID when the
+          artifact lives in a previous run of the same workflow tree.
+          Defaults to the current run.
+        required: false
+        type: string
     outputs:
       status:
         value: ${{ jobs.build.outputs.status }}
@@ -56,6 +65,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: heliox_resources_${{ inputs.arch }}
+          # Download from the run that uploaded the archive (the caller's
+          # run): download-artifact defaults to the current run, but
+          # workflow_call runs are separate runs with separate artifacts.
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Unpack sources
         if: ${{ !inputs.resume }}
         run: ./github_unpack_resources.sh

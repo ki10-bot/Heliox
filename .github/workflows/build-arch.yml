@@ -55,12 +55,17 @@ jobs:
   phase_01:
     name: Build phase 1
     needs: resources
+    secrets: inherit
     uses: ./.github/workflows/build-phase.yml
     with:
       arch: ${{ inputs.arch }}
       runner: ${{ inputs.runner }}
       helium: ${{ inputs.helium }}
       resume: false
+      # Download sources fetches heliox_resources_<arch> from the run that
+      # uploaded it: each workflow_call is a separate workflow run with its
+      # own artifact scope, so pass this run's ID (it owns the archive).
+      run_id: ${{ github.run_id }}
 
   phase_02:
     name: Build phase 2
