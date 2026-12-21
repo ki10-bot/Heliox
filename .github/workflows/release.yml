@@ -40,6 +40,7 @@ jobs:
       matrix:
         arch: [arm64, x86_64]
     uses: ./.github/workflows/build-arch.yml
+    secrets: inherit
     with:
       arch: ${{ matrix.arch }}
       runner: ${{ inputs.runner }}
